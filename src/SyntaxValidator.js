@@ -178,7 +178,10 @@ export default class SyntaxValidator {
           let attrStr = result.value;
           i = result.index;
 
-          if (attrStr[attrStr.length - 1] === '/') {
+          if (!closingTag && attrStr[attrStr.length - 1] === '/') {
+            if (!result.tagClosed) {
+              throwError('InvalidTag', "Unclosed tag '" + tagName + "'.", getLineNumberForPosition(xmlData, tagStartPos));
+            }
             const attrStrStart = i - attrStr.length;
             attrStr = attrStr.substring(0, attrStr.length - 1);
             const isValid = attrValidator.validate(attrStr);
@@ -232,10 +235,16 @@ export default class SyntaxValidator {
             if (reachedRoot === true && !options.multipleRoots) {
               throwError('InvalidXml', 'Multiple possible root nodes found.', getLineNumberForPosition(xmlData, i));
             } else if (options.unpairedTags.indexOf(tagName) !== -1) {
+              if (!result.tagClosed) {
+                throwError('InvalidTag', "Unclosed tag '" + tagName + "'.", getLineNumberForPosition(xmlData, tagStartPos));
+              }
               skipMatcher.pop();
               // An unpaired tag at depth 0 is a complete top-level element.
               if (tags.length === 0) reachedRoot = true;
             } else if (skip) {
+              if (!result.tagClosed) {
+                throwError('InvalidTag', "Unclosed tag '" + tagName + "'.", getLineNumberForPosition(xmlData, tagStartPos));
+              }
               // Consume the whole skipped subtree now, as opaque raw text,
               // then fall through to the text scan below so that whatever
               // follows the skipped tag's closing '>' (text, entities,
