@@ -184,3 +184,62 @@ describe("content following a skipped subtree", () => {
     expectError("<script>x</script>trailing", "Extra text at the end", { skipTags: ["..script"] });
   });
 });
+
+describe("closing tag with trailing slash", () => {
+
+  it("rejects a standalone closing tag ending with '/>'", () => {
+    expectErrorAt("</a/>", "Closing tag 'a' can't have attributes or invalid starting.", 1, 1);
+  });
+
+  it("rejects a closing tag with whitespace or attributes before '/>'", () => {
+    expectError("</a />", "Closing tag 'a' can't have attributes or invalid starting.");
+    expectError('</a x="1"/>', "Closing tag 'a' can't have attributes or invalid starting.");
+  });
+
+  it("rejects a malformed closing tag inside an open element", () => {
+    expectErrorAt("<root></child/></root>", "Closing tag 'child' can't have attributes or invalid starting.", 1, 7);
+    expectErrorAt("<a></a/>", "Closing tag 'a' can't have attributes or invalid starting.", 1, 4);
+  });
+
+  it("rejects an unclosed closing tag ending with '/'", () => {
+    expectError("</a/", "Closing tag 'a' doesn't have proper closing.");
+  });
+});
+
+describe("tags missing closing '>'", () => {
+
+  it("rejects a self-closing tag missing '>'", () => {
+    expectErrorAt("<a/", "Unclosed tag 'a'.", 1, 1);
+    expectErrorAt('<a x="1"/', "Unclosed tag 'a'.", 1, 1);
+    expectErrorAt("<a /", "Unclosed tag 'a'.", 1, 1);
+  });
+
+  it("reports the position of an unclosed self-closing child tag", () => {
+    expectErrorAt("<root>\n<a/", "Unclosed tag 'a'.", 2, 1);
+  });
+
+  it("rejects an unpaired tag missing '>'", () => {
+    expectErrorAt("<br", "Unclosed tag 'br'.", 1, 1, { unpairedTags: ["br"] });
+    expectErrorAt('<br class="x"', "Unclosed tag 'br'.", 1, 1, { unpairedTags: ["br"] });
+  });
+
+  it("rejects a skipped opening tag missing '>' with ValidationError", () => {
+    let err;
+    try {
+      SyntaxValidator.validate("<root><script", { skipTags: ["..script"] });
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeDefined();
+    expect(err.code).toBe("InvalidTag");
+    expect(err.message).toBe("Unclosed tag 'script'.");
+    expect(err.line).toBe(1);
+    expect(err.col).toBe(7);
+  });
+
+  it("still accepts properly closed self-closing and unpaired tags", () => {
+    expectValid("<a/>");
+    expectValid("<br>", { unpairedTags: ["br"] });
+    expectValid("<br/>", { unpairedTags: ["br"] });
+  });
+});
